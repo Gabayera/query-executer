@@ -4,8 +4,8 @@
 
 - Phase 1 — Token foundation complete.
 - Phase 2 — Diagnostics.
-- Active task — Task 2.1, Error categories. Tests are ready and awaiting production implementation.
-- Next task awaiting authorization — Task 2.2, Structured error representation.
+- Active task — Task 2.4, Source-aware error reporting. Tests are ready and awaiting production implementation.
+- Next task awaiting authorization — Phase 3, Task 3.1, Lexer state.
 
 ## Completed
 
@@ -21,22 +21,26 @@
 - [x] 1.5 Token structure.
 - [x] 1.6 SQL keyword registry.
 - [x] 1.7 Keyword lookup.
+- [x] 2.1 Error categories.
+- [x] 2.2 Structured error representation.
+- [x] 2.3 Error formatting.
 
 ## In Progress
 
-- [ ] 2.1 Error categories.
-
-## Pending
-
-- [ ] 2.2 Structured error representation.
-- [ ] 2.3 Error formatting.
 - [ ] 2.4 Source-aware error reporting.
 
 See [Roadmap](ROADMAP.md) for subsequent phases.
 
 ## Verification
 
-- Task 2.1 baseline — The category tests require the production `diagnostic` package.
+- Task 2.4 baseline — Location tests require `Error()` to render the start line
+  and column of a valid span.
+- Task 2.3 — `go test ./...` and `go vet ./...` passed before the location tests
+  were added. `gofmt -l diagnostic token` reported no differences.
+- Task 2.2 — `go test ./...` and `go vet ./...` passed before the formatting
+  tests were added. `gofmt -l diagnostic token` reported no differences.
+- Task 2.1 — `go test ./...` and `go vet ./...` passed before the representation
+  tests were added. `gofmt -l diagnostic token` reported no differences.
 - Phase 1 final — `go test ./...` and `go vet ./...` passed before the Phase 2
   tests were added. `gofmt -l token` reported no differences.
 - Task 1.6 — `go test ./...` and `go vet ./...` passed before the lookup tests
