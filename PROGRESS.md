@@ -3,9 +3,12 @@
 ## Current Status
 
 - Phase 1 — Token foundation complete.
-- Phase 2 — Diagnostics.
-- Active task — Task 2.4, Source-aware error reporting. Tests are ready and awaiting production implementation.
-- Next task awaiting authorization — Phase 3, Task 3.1, Lexer state.
+- Phase 2 — Diagnostics complete.
+- Phase 3 — Lexer foundation complete.
+- Phase 4 — Lexer implementation complete.
+- Active task — None. Stopped at the tokenizer boundary as requested.
+- Next task awaiting authorization — Phase 5, Task 5.1, Base node.
+  AST work precedes the parser foundation in Phase 8.
 
 ## Completed
 
@@ -24,17 +27,66 @@
 - [x] 2.1 Error categories.
 - [x] 2.2 Structured error representation.
 - [x] 2.3 Error formatting.
-
-## In Progress
-
-- [ ] 2.4 Source-aware error reporting.
+- [x] 2.4 Source-aware error reporting.
+- [x] 3.1 Lexer state.
+- [x] 3.2 Lexer initialization.
+- [x] 3.3 Current character access.
+- [x] 3.4 Character lookahead.
+- [x] 3.5 Character advancement.
+- [x] 3.6 UTF-8 handling.
+- [x] 3.7 Position tracking.
+- [x] 3.8 End-of-input handling.
+- [x] 3.9 Whitespace handling.
+- [x] 3.10 Basic token generation.
+- [x] 4.1 Unquoted identifiers.
+- [x] 4.2 Keywords.
+- [x] 4.3 Quoted identifiers.
+- [x] 4.4 Integer literals.
+- [x] 4.5 Decimal literals.
+- [x] 4.6 Scientific notation.
+- [x] 4.7 String literals.
+- [x] 4.8 Escaped quotes.
+- [x] 4.9 Arithmetic operators.
+- [x] 4.10 Comparison operators.
+- [x] 4.11 Delimiters.
+- [x] 4.12 Single-line comments.
+- [x] 4.13 Block comments.
+- [x] 4.14 Invalid input handling.
+- [x] 4.15 Lexer integration.
 
 See [Roadmap](ROADMAP.md) for subsequent phases.
 
 ## Verification
 
-- Task 2.4 baseline — Location tests require `Error()` to render the start line
-  and column of a valid span.
+- Phase 4 final — `go test -count=1 -cover ./...`, `go vet ./...`, and
+  `go build ./...` passed. Lexer statement coverage was 99.4%.
+  `gofmt -l lexer diagnostic token` reported no differences.
+- Phase 3 final — `go test ./...` and `go vet ./...` passed, and formatting checks
+  reported no differences before the identifier tests were added.
+- Task 3.9 — `go test ./...` and `go vet ./...` passed, and formatting checks
+  reported no differences before the token generation tests were added.
+- Task 3.8 — `go test ./...` and `go vet ./...` passed, and formatting checks
+  reported no differences before the whitespace tests were added.
+- Task 3.7 — `go test ./...` and `go vet ./...` passed, and formatting checks
+  reported no differences before the EOF token tests were added.
+- Task 3.6 — `go test ./...` and `go vet ./...` passed, and formatting checks
+  reported no differences before the position tests were added.
+- Task 3.5 — Fixed the advance return width and restored non-mutating
+  lookahead. `go test ./...`, `go vet ./...`, and formatting checks passed
+  before the UTF-8 tests were added.
+- Task 3.4 — The corrected lookahead passed `go test ./...`, `go vet ./...`,
+  and formatting checks before the advancement tests were added.
+- Task 3.3 — `go test ./...` and `go vet ./...` passed, and
+  `gofmt -l lexer diagnostic token` reported no differences. Added doc
+  comments for `Lexer` and `New` and fixed the trailing blank line.
+- Task 3.2 — `go test ./...` and `go vet ./...` passed before the character
+  access tests were added. `lexer/lexer.go` still has a trailing blank line
+  and needs doc comments for `Lexer` and `New`.
+- Task 3.1 — `go test ./...` and `go vet ./...` passed before the initialization
+  tests were added. `lexer/lexer.go` still has trailing blank lines and needs
+  a doc comment for `Lexer`.
+- Phase 2 final — `go test ./...` and `go vet ./...` passed before the lexer
+  state tests were added. `gofmt -l diagnostic token` reported no differences.
 - Task 2.3 — `go test ./...` and `go vet ./...` passed before the location tests
   were added. `gofmt -l diagnostic token` reported no differences.
 - Task 2.2 — `go test ./...` and `go vet ./...` passed before the formatting

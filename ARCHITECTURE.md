@@ -19,9 +19,31 @@ serialization, and PostgreSQL-specific syntax are outside the initial scope.
 | `sqlparser` (module root) | Public parsing entry point | `lexer`, `parser`, `ast` |
 
 The parser owns the small `TokenSource` interface and uses a small lookahead
-buffer. The lexer will expose `New(input string) *Lexer` and
+buffer. The lexer exposes `New(input string) *Lexer` and
 `(*Lexer).NextToken() (token.Token, error)`. These contracts let parser tests
 supply token streams directly and keep the AST independent of the scanner.
+
+## Lexer contract
+
+`NextToken` returns one token per call and skips ASCII whitespace, `--` line
+comments, and nested `/* ... */` block comments. LF ends a line. CRLF counts
+as one line break, and a tab counts as one column. Repeated calls at EOF return
+the same token with an empty lexeme and a zero-width span.
+
+- Unquoted identifiers begin with a Unicode letter or underscore. Subsequent
+  runes may also be Unicode decimal digits or combining marks. Keyword matching
+  folds ASCII case and preserves the original lexeme.
+- Single quotes delimit strings and double quotes delimit identifiers. Doubling
+  the delimiter escapes it. Lexemes retain the delimiters and escape spelling.
+- Numeric literals use ASCII digits and allow a decimal point and a signed
+  exponent. Both `.5` and `5.` are accepted. An exponent requires at least one
+  digit, and leading arithmetic signs are separate tokens.
+- The scanner recognizes the basic delimiters and arithmetic and comparison
+  operators. Both `<>` and `!=` produce `NotEqual`, preserving their spelling.
+
+On a lexical failure, `NextToken` returns a zero token and a structured
+`*diagnostic.Error`. Malformed UTF-8 is reported at the offending byte.
+Unterminated quotes and block comments span from the opening delimiter to EOF.
 
 ## Data and errors
 

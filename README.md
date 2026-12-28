@@ -4,6 +4,9 @@ This project builds a SQL parser from scratch in Go. The parser will convert one
 SQL statement into a typed abstract syntax tree (AST). The first milestone is a
 standard SQL subset centered on `SELECT`. PostgreSQL support is a future extension.
 
+The tokenizer is available now. Construct it with `lexer.New(query)` and call
+`NextToken()` until it returns `token.EOF` or a lexical error.
+
 ## Getting started
 
 Install Go 1.27.0 or later. The module path `example.com/query-executer` is
