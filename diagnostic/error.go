@@ -1,6 +1,7 @@
 package diagnostic
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -24,6 +25,10 @@ func (e *Error) Error() string {
 		text = "lexical error"
 	case Syntax:
 		text = "syntax error"
+	}
+	if e.Span.IsValid() {
+		start := e.Span.Start
+		text += fmt.Sprintf(" at line %d, column %d", start.Line, start.Column)
 	}
 	if e.Message != "" {
 		text += ": " + e.Message
