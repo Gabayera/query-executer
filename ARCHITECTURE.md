@@ -53,8 +53,13 @@ end. Tokens preserve original lexemes, and numeric AST nodes preserve the source
 text to retain precision.
 
 Nodes share locations through an embedded `BaseNode`. Marker methods distinguish
-statement, expression, and table expression interfaces. Use typed AST operators
-separate from lexical token kinds. Use native Go values in structural AST tests.
+statement, expression, and table expression interfaces. An `Identifier` represents
+one name component. Its `Name` preserves case and holds the decoded name, its
+`Quoted` flag records whether the name was delimited, and its span covers the
+original token. Use separate `UnaryOperator` and `BinaryOperator` types for AST
+operators. The parser chooses the kind from the token and its grammatical role,
+such as unary sign or binary addition for `+`. Use native Go values in structural
+AST tests.
 
 Diagnostics implement Go's `error` interface and report a category, message,
 and span. Syntax diagnostics can also report the unexpected token and expected

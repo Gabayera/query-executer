@@ -7,8 +7,8 @@
 - Phase 3 — Lexer foundation complete.
 - Phase 4 — Lexer implementation complete.
 - Phase 5 — AST foundation.
-- Active task — Task 5.2, Node interface. Tests are ready and awaiting production implementation.
-- Next task awaiting authorization — Task 5.3, Statement interface.
+- Active task — Task 5.7, Operator kinds. Tests and vet passed. Formatting is
+  pending in `ast/operator.go`.
 
 ## Completed
 
@@ -54,16 +54,33 @@
 - [x] 4.14 Invalid input handling.
 - [x] 4.15 Lexer integration.
 - [x] 5.1 Base node.
+- [x] 5.2 Node interface.
+- [x] 5.3 Statement interface.
+- [x] 5.4 Expression interface.
+- [x] 5.5 Table expression interface.
+- [x] 5.6 Identifier node.
 
 ## In Progress
 
-- [ ] 5.2 Node interface.
+- [ ] 5.7 Operator kinds.
 
 See [Roadmap](ROADMAP.md) for subsequent phases.
 
 ## Verification
 
-- Task 5.2 baseline — The interface test requires `ast.Node`.
+- Task 5.7 — The focused operator tests, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported trailing whitespace on the package
+  declaration and a missing final newline in `ast/operator.go`.
+- Task 5.6 — The focused identifier test, `go test ./...`, and `go vet ./...`
+  passed. `gofmt -l .` reported no differences.
+- Task 5.5 — The focused table expression tests, `go test ./...`, and
+  `go vet ./...` passed. `gofmt -l .` reported no differences.
+- Task 5.4 — The focused expression tests, `go test ./...`, and `go vet ./...`
+  passed. `gofmt -l .` reported no differences.
+- Task 5.3 — The focused statement tests, `go test ./...`, and `go vet ./...`
+  passed. `gofmt -l .` reported no differences.
+- Task 5.2 — The focused AST tests, `go test ./...`, and `go vet ./...` passed.
+  `gofmt -l .` reported no differences.
 - Task 5.1 — `go test ./...` and `go vet ./...` passed before the interface test
   was added. The formatting check reported a trailing blank line in `ast/node.go`.
 - Phase 4 final — `go test -count=1 -cover ./...`, `go vet ./...`, and
