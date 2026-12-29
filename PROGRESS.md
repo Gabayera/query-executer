@@ -9,7 +9,7 @@
 - Phase 5 — AST foundation implemented and tested. Formatting is pending in
   `ast/operator.go`.
 - Phase 6 — Expression AST.
-- Active task — Task 6.3, Boolean literal. Tests are ready and awaiting
+- Active task — Task 6.4, NULL literal. Tests are ready and awaiting
   production implementation.
 
 ## Completed
@@ -64,17 +64,21 @@
 - [x] 5.7 Operator kinds (formatting follow-up below).
 - [x] 6.1 Numeric literal.
 - [x] 6.2 String literal (formatting follow-up below).
+- [x] 6.3 Boolean literal.
 
 ## In Progress
 
-- [ ] 6.3 Boolean literal.
+- [ ] 6.4 NULL literal.
 
 See [Roadmap](ROADMAP.md) for subsequent phases.
 
 ## Verification
 
-- Task 6.3 baseline — The boolean literal test requires `BooleanLiteral` with an
-  embedded `BaseNode`, a boolean `Value` field, and the expression marker.
+- Task 6.4 baseline — The NULL literal test requires `NullLiteral` with an
+  embedded `BaseNode` and the expression marker.
+- Task 6.3 — The focused boolean literal test, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported only the existing `ast/operator.go`
+  and `ast/string_literal.go` follow-ups.
 - Task 6.2 — The focused string literal test, `go test ./...`, and `go vet ./...`
   passed. The formatting check reported a missing final newline in
   `ast/string_literal.go` and the existing `ast/operator.go` follow-up.
