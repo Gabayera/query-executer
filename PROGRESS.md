@@ -6,9 +6,11 @@
 - Phase 2 — Diagnostics complete.
 - Phase 3 — Lexer foundation complete.
 - Phase 4 — Lexer implementation complete.
-- Phase 5 — AST foundation.
-- Active task — Task 5.7, Operator kinds. Tests and vet passed. Formatting is
-  pending in `ast/operator.go`.
+- Phase 5 — AST foundation implemented and tested. Formatting is pending in
+  `ast/operator.go`.
+- Phase 6 — Expression AST.
+- Active task — Task 6.3, Boolean literal. Tests are ready and awaiting
+  production implementation.
 
 ## Completed
 
@@ -59,15 +61,26 @@
 - [x] 5.4 Expression interface.
 - [x] 5.5 Table expression interface.
 - [x] 5.6 Identifier node.
+- [x] 5.7 Operator kinds (formatting follow-up below).
+- [x] 6.1 Numeric literal.
+- [x] 6.2 String literal (formatting follow-up below).
 
 ## In Progress
 
-- [ ] 5.7 Operator kinds.
+- [ ] 6.3 Boolean literal.
 
 See [Roadmap](ROADMAP.md) for subsequent phases.
 
 ## Verification
 
+- Task 6.3 baseline — The boolean literal test requires `BooleanLiteral` with an
+  embedded `BaseNode`, a boolean `Value` field, and the expression marker.
+- Task 6.2 — The focused string literal test, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported a missing final newline in
+  `ast/string_literal.go` and the existing `ast/operator.go` follow-up.
+- Task 6.1 — The focused numeric literal test, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported only the existing `ast/operator.go`
+  follow-up.
 - Task 5.7 — The focused operator tests, `go test ./...`, and `go vet ./...`
   passed. The formatting check reported trailing whitespace on the package
   declaration and a missing final newline in `ast/operator.go`.
@@ -139,6 +152,9 @@ See [Roadmap](ROADMAP.md) for subsequent phases.
 
 ## Decisions and Open Items
 
+- Format `ast/string_literal.go` to add a final newline.
+- Format `ast/operator.go` to remove trailing whitespace from the package
+  declaration and add a final newline.
 - The parser uses a handwritten UTF-8 lexer, a lazy token stream, recursive
   descent for statements, and Pratt parsing for expressions. The AST uses native
   Go types. See [Architecture](ARCHITECTURE.md).
