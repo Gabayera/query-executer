@@ -12,9 +12,9 @@
   listed below.
 - Phase 7 — Statement AST implemented and tested. Formatting follow-ups are
   listed below.
-- Phase 8 — Parser foundation.
-- Active task — Task 8.7, Token matching. Tests are ready and awaiting
-  production implementation.
+- Phase 8 — Parser foundation complete.
+- Phase 9 — Pratt expression parser.
+- Next task awaiting authorization — Task 9.3, Prefix and infix rules.
 
 ## Completed
 
@@ -96,17 +96,29 @@
 - [x] 8.4 Token lookahead.
 - [x] 8.5 Token advancement.
 - [x] 8.6 Token checking.
-
-## In Progress
-
-- [ ] 8.7 Token matching.
+- [x] 8.7 Token matching.
+- [x] 8.8 Token expectations.
+- [x] 8.9 Syntax errors.
+- [x] 9.1 Binding powers.
+- [x] 9.2 Expression precedence.
 
 See [Roadmap](ROADMAP.md) for subsequent phases.
 
 ## Verification
 
-- Task 8.7 baseline — The matching tests require `match` to consume a matching
-  token, leave a mismatched token unread, and propagate source errors.
+- Task 9.2 — The focused precedence and binding-power tests, `go test ./...`,
+  and `go vet ./...` passed. The formatting check reported only existing AST
+  follow-ups.
+- Task 9.1 — The focused binding-power tests, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported only existing AST follow-ups.
+- Task 8.9 — The focused syntax error and expectation tests, `go test ./...`,
+  and `go vet ./...` passed after fixing the diagnostic message. The formatting
+  check reported only existing AST follow-ups.
+- Task 8.8 — The focused expectation tests, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported only existing AST follow-ups.
+- Task 8.7 — The focused matching, checking, advancement, and lookahead tests,
+  `go test ./...`, and `go vet ./...` passed. The formatting check reported only
+  existing AST follow-ups.
 - Task 8.6 — The focused checking, advancement, and lookahead tests,
   `go test ./...`, and `go vet ./...` passed. The formatting check reported only
   existing AST follow-ups.

@@ -1,6 +1,11 @@
 package parser
 
-import "example.com/query-executer/token"
+import (
+	"slices"
+
+	"example.com/query-executer/diagnostic"
+	"example.com/query-executer/token"
+)
 
 type Parser struct {
 	source    TokenSource
@@ -76,4 +81,26 @@ func (p *Parser) match(kind token.Type) (bool, error) {
 		return false, err
 	}
 	return true, nil
+}
+
+// expect consumes a token of the requested kind or reports a syntax error.
+func (p *Parser) expect(kind token.Type) (token.Token, error) {
+	next, err := p.peek(0)
+	if err != nil {
+		return token.Token{}, err
+	}
+	if next.Type == kind {
+		return p.advance()
+	}
+	return token.Token{}, syntaxError(next, "", kind)
+}
+
+func syntaxError(unexpected token.Token, message string, expected ...token.Type) *diagnostic.Error {
+	return &diagnostic.Error{
+		Category:   diagnostic.Syntax,
+		Span:       unexpected.Span,
+		Unexpected: &unexpected,
+		Expected:   slices.Clone(expected),
+		Message:    message,
+	}
 }
