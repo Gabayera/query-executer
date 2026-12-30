@@ -13,8 +13,8 @@
 - Phase 7 — Statement AST implemented and tested. Formatting follow-ups are
   listed below.
 - Phase 8 — Parser foundation.
-- Active task — Task 8.1, Token source. Tests are ready and awaiting production
-  implementation.
+- Active task — Task 8.7, Token matching. Tests are ready and awaiting
+  production implementation.
 
 ## Completed
 
@@ -90,17 +90,36 @@
 - [x] 7.9 IN subquery.
 - [x] 7.10 Scalar subquery (formatting follow-up below).
 - [x] 7.11 GROUP BY and HAVING.
+- [x] 8.1 Token source.
+- [x] 8.2 Parser state.
+- [x] 8.3 Parser initialization.
+- [x] 8.4 Token lookahead.
+- [x] 8.5 Token advancement.
+- [x] 8.6 Token checking.
 
 ## In Progress
 
-- [ ] 8.1 Token source.
+- [ ] 8.7 Token matching.
 
 See [Roadmap](ROADMAP.md) for subsequent phases.
 
 ## Verification
 
-- Task 8.1 baseline — The token source test requires `parser.TokenSource` with
-  `NextToken() (token.Token, error)`.
+- Task 8.7 baseline — The matching tests require `match` to consume a matching
+  token, leave a mismatched token unread, and propagate source errors.
+- Task 8.6 — The focused checking, advancement, and lookahead tests,
+  `go test ./...`, and `go vet ./...` passed. The formatting check reported only
+  existing AST follow-ups.
+- Task 8.5 — The focused advancement and lookahead tests, `go test ./...`, and
+  `go vet ./...` passed. The formatting check reported only existing AST follow-ups.
+- Task 8.4 — The focused lookahead tests, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported only existing AST follow-ups.
+- Task 8.3 — The focused initialization and state tests, `go test ./...`, and
+  `go vet ./...` passed. The formatting check reported only existing AST follow-ups.
+- Task 8.2 — The focused parser state test, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported only existing AST follow-ups.
+- Task 8.1 — The focused token source test, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported only existing AST follow-ups.
 - Task 7.11 — The focused grouping test, `go test ./...`, and `go vet ./...`
   passed. The formatting check confirmed `ast/select_statement.go` is formatted
   and reported only the other existing follow-ups.
