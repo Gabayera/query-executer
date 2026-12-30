@@ -5,6 +5,7 @@ type InPredicate struct {
 	Operand Expression
 	Values  []Expression
 	Negated bool
+	Query   *SelectStatement
 }
 
 func (*InPredicate) expressionNode() {}

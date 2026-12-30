@@ -43,3 +43,45 @@ func TestInPredicate(t *testing.T) {
 		})
 	}
 }
+
+func TestInPredicateSubquery(t *testing.T) {
+	node := func(start, end int) ast.BaseNode {
+		return ast.BaseNode{SourceSpan: token.Span{
+			Start: token.Position{Offset: start, Line: 1, Column: start + 1},
+			End:   token.Position{Offset: end, Line: 1, Column: end + 1},
+		}}
+	}
+	const start = len("SELECT ")
+	x := node(start, start+1)
+	for _, tt := range []struct {
+		prefix  string
+		negated bool
+	}{
+		{prefix: "x IN ("},
+		{prefix: "x NOT IN (", negated: true},
+	} {
+		t.Run(tt.prefix+"SELECT 1)", func(t *testing.T) {
+			queryStart := start + len(tt.prefix)
+			queryEnd := queryStart + len("SELECT 1")
+			literal := &ast.NumberLiteral{BaseNode: node(queryEnd-1, queryEnd), Text: "1"}
+			predicate := &ast.InPredicate{
+				BaseNode: node(start, queryEnd+1),
+				Operand: &ast.ColumnReference{
+					BaseNode: x,
+					Parts:    []ast.Identifier{{BaseNode: x, Name: "x"}},
+				},
+				Query: &ast.SelectStatement{
+					BaseNode: node(queryStart, queryEnd),
+					Items:    []ast.SelectItem{{BaseNode: literal.BaseNode, Expr: literal}},
+				},
+				Negated: tt.negated,
+			}
+			if got, want := predicate.Span(), node(start, queryEnd+1).Span(); got != want {
+				t.Errorf("IN predicate span = %+v, want %+v", got, want)
+			}
+			if got, want := predicate.Query.Span(), node(queryStart, queryEnd).Span(); got != want {
+				t.Errorf("inner query span = %+v, want %+v", got, want)
+			}
+		})
+	}
+}
