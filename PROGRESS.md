@@ -10,8 +10,10 @@
   `ast/operator.go`.
 - Phase 6 — Expression AST implemented and tested. Formatting follow-ups are
   listed below.
-- Phase 7 — Statement AST.
-- Active task — Task 7.8, EXISTS predicate. Tests are ready and awaiting production
+- Phase 7 — Statement AST implemented and tested. Formatting follow-ups are
+  listed below.
+- Phase 8 — Parser foundation.
+- Active task — Task 8.1, Token source. Tests are ready and awaiting production
   implementation.
 
 ## Completed
@@ -81,23 +83,34 @@
 - [x] 7.2 Named table reference.
 - [x] 7.3 Basic SELECT statement.
 - [x] 7.4 ORDER BY.
-- [x] 7.5 Row limiting (formatting follow-up below).
+- [x] 7.5 Row limiting.
 - [x] 7.6 Joins.
 - [x] 7.7 Derived table.
+- [x] 7.8 EXISTS predicate.
+- [x] 7.9 IN subquery.
+- [x] 7.10 Scalar subquery (formatting follow-up below).
+- [x] 7.11 GROUP BY and HAVING.
 
 ## In Progress
 
-- [ ] 7.8 EXISTS predicate.
-
-Predicates that take a subquery can be designed alongside the subquery AST in
-Phase 7.
+- [ ] 8.1 Token source.
 
 See [Roadmap](ROADMAP.md) for subsequent phases.
 
 ## Verification
 
-- Task 7.8 baseline — The EXISTS predicate test requires `ExistsPredicate` with
-  an embedded `BaseNode`, `Query *SelectStatement`, and the expression marker.
+- Task 8.1 baseline — The token source test requires `parser.TokenSource` with
+  `NextToken() (token.Token, error)`.
+- Task 7.11 — The focused grouping test, `go test ./...`, and `go vet ./...`
+  passed. The formatting check confirmed `ast/select_statement.go` is formatted
+  and reported only the other existing follow-ups.
+- Task 7.10 — The focused scalar subquery test, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported a missing final newline in
+  `ast/scalar_subquery.go` and the existing follow-ups.
+- Task 7.9 — The focused IN tests, `go test ./...`, and `go vet ./...` passed.
+  The formatting check reported only the existing follow-ups.
+- Task 7.8 — The focused EXISTS predicate test, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported only the existing follow-ups.
 - Task 7.7 — The focused derived table test, `go test ./...`, and `go vet ./...`
   passed. The formatting check reported only the existing follow-ups.
 - Task 7.6 — The focused join tests, `go test ./...`, and `go vet ./...` passed
@@ -223,7 +236,7 @@ See [Roadmap](ROADMAP.md) for subsequent phases.
 
 ## Decisions and Open Items
 
-- Format `ast/select_statement.go` to align the struct fields.
+- Format `ast/scalar_subquery.go` to add a final newline.
 - Format `ast/function_call.go` to add a final newline.
 - Format `ast/column_reference.go` to remove trailing whitespace from the package
   declaration.
