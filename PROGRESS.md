@@ -8,9 +8,11 @@
 - Phase 4 — Lexer implementation complete.
 - Phase 5 — AST foundation implemented and tested. Formatting is pending in
   `ast/operator.go`.
-- Phase 6 — Expression AST.
-- Active task — Task 6.4, NULL literal. Tests are ready and awaiting
-  production implementation.
+- Phase 6 — Expression AST implemented and tested. Formatting follow-ups are
+  listed below.
+- Phase 7 — Statement AST.
+- Active task — Task 7.8, EXISTS predicate. Tests are ready and awaiting production
+  implementation.
 
 ## Completed
 
@@ -65,17 +67,82 @@
 - [x] 6.1 Numeric literal.
 - [x] 6.2 String literal (formatting follow-up below).
 - [x] 6.3 Boolean literal.
+- [x] 6.4 NULL literal.
+- [x] 6.5 Column reference (formatting follow-up below).
+- [x] 6.6 Unary expression.
+- [x] 6.7 Binary expression.
+- [x] 6.8 Function call (formatting follow-up below).
+- [x] 6.9 Wildcard.
+- [x] 6.10 NULL predicate.
+- [x] 6.11 BETWEEN predicate.
+- [x] 6.12 IN predicate (value lists).
+- [x] 6.13 LIKE predicate.
+- [x] 7.1 Select item.
+- [x] 7.2 Named table reference.
+- [x] 7.3 Basic SELECT statement.
+- [x] 7.4 ORDER BY.
+- [x] 7.5 Row limiting (formatting follow-up below).
+- [x] 7.6 Joins.
+- [x] 7.7 Derived table.
 
 ## In Progress
 
-- [ ] 6.4 NULL literal.
+- [ ] 7.8 EXISTS predicate.
+
+Predicates that take a subquery can be designed alongside the subquery AST in
+Phase 7.
 
 See [Roadmap](ROADMAP.md) for subsequent phases.
 
 ## Verification
 
-- Task 6.4 baseline — The NULL literal test requires `NullLiteral` with an
-  embedded `BaseNode` and the expression marker.
+- Task 7.8 baseline — The EXISTS predicate test requires `ExistsPredicate` with
+  an embedded `BaseNode`, `Query *SelectStatement`, and the expression marker.
+- Task 7.7 — The focused derived table test, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported only the existing follow-ups.
+- Task 7.6 — The focused join tests, `go test ./...`, and `go vet ./...` passed
+  after adding the marker method body. The formatting check reported only the
+  existing follow-ups.
+- Task 7.5 — The focused row limiting test, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported field alignment in
+  `ast/select_statement.go` and the existing follow-ups.
+- Task 7.4 — The focused ORDER BY tests, `go test ./...`, and `go vet ./...`
+  passed with the corrected sort constants. After formatting
+  `ast/select_statement.go`, the formatting check reported only the existing
+  follow-ups in other files.
+- Task 7.3 — The focused SELECT statement test, `go test ./...`, and
+  `go vet ./...` passed. The formatting check reported field alignment in
+  `ast/select_statement.go` and the existing follow-ups.
+- Task 7.2 — The focused table reference test, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported only the existing follow-ups.
+- Task 7.1 — The focused select item test, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported only the existing follow-ups.
+- Task 6.13 — The focused LIKE predicate test, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported only the existing follow-ups.
+- Task 6.12 — The focused IN predicate test, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported only the existing follow-ups.
+- Task 6.11 — The focused BETWEEN predicate test, `go test ./...`, and
+  `go vet ./...` passed. The formatting check reported only the existing
+  follow-ups.
+- Task 6.10 — The focused NULL predicate test, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported only the existing follow-ups.
+- Task 6.9 — The focused wildcard test, `go test ./...`, and `go vet ./...`
+  passed after correcting the exported type name. The formatting check reported
+  only the existing follow-ups.
+- Task 6.8 — The focused function call test, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported a missing final newline in
+  `ast/function_call.go` and the existing follow-ups.
+- Task 6.7 — The focused binary expression test, `go test ./...`, and
+  `go vet ./...` passed. The formatting check reported only the existing
+  follow-ups.
+- Task 6.6 — The focused unary expression test, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported only the existing follow-ups.
+- Task 6.5 — The focused column reference test, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported trailing whitespace in
+  `ast/column_reference.go` and the existing follow-ups.
+- Task 6.4 — The focused NULL literal test, `go test ./...`, and `go vet ./...`
+  passed. The formatting check reported only the existing `ast/operator.go`
+  and `ast/string_literal.go` follow-ups.
 - Task 6.3 — The focused boolean literal test, `go test ./...`, and `go vet ./...`
   passed. The formatting check reported only the existing `ast/operator.go`
   and `ast/string_literal.go` follow-ups.
@@ -156,6 +223,10 @@ See [Roadmap](ROADMAP.md) for subsequent phases.
 
 ## Decisions and Open Items
 
+- Format `ast/select_statement.go` to align the struct fields.
+- Format `ast/function_call.go` to add a final newline.
+- Format `ast/column_reference.go` to remove trailing whitespace from the package
+  declaration.
 - Format `ast/string_literal.go` to add a final newline.
 - Format `ast/operator.go` to remove trailing whitespace from the package
   declaration and add a final newline.
