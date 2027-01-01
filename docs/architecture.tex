@@ -1,0 +1,169 @@
+% !TeX program = xelatex
+% Build twice with xelatex -halt-on-error architecture.tex for PDF bookmarks.
+% Requires TeX Live with xeCJK, Lato, DejaVu Sans Mono and Noto Sans CJK SC.
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=20mm,top=21mm,bottom=21mm,headheight=15pt]{geometry}
+\usepackage{fontspec,xeCJK}
+\setmainfont{Lato}
+\setmonofont{DejaVu Sans Mono}[Scale=0.87]
+\setCJKmainfont{Noto Sans CJK SC}
+\setCJKmonofont{Noto Sans CJK SC}
+\xeCJKsetup{CJKecglue={}}
+\usepackage[table]{xcolor}
+\usepackage{tabularx,fancyhdr,enumitem,fvextra,titlesec,ragged2e}
+\definecolor{ink}{HTML}{152E42}
+\definecolor{sea}{HTML}{006D69}
+\definecolor{mist}{HTML}{EDF5F6}
+\usepackage[colorlinks=true,urlcolor=sea,filecolor=sea,linkcolor=sea,pdftitle={SQL parser architecture}]{hyperref}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\bfseries\color{sea}QUERY EXECUTER\quad /\quad GO}
+\fancyhead[R]{\small Architecture}
+\fancyfoot[L]{\small\color{sea}Phase 9\quad /\quad Task 9.5}
+\fancyfoot[R]{\small\bfseries\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\titleformat{\section}{\Large\bfseries\color{ink}}{}{0pt}{}
+\titleformat{\subsection}{\large\bfseries\color{sea}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{7pt}{3pt}
+\setcounter{secnumdepth}{0}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlist{leftmargin=1.65em,topsep=2pt,itemsep=3pt,parsep=0pt}
+\renewcommand{\arraystretch}{1.23}
+\newcommand{\code}[1]{{\leavevmode\ttfamily\color{sea}#1}}
+\newcolumntype{P}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\DefineVerbatimEnvironment{Example}{Verbatim}{fontsize=\small,breaklines=true,breakanywhere=false,frame=leftline,rulecolor=\color{sea},framesep=6pt,xleftmargin=8pt}
+\begin{document}
+\color{ink}\raggedbottom\raggedright\sloppy
+{\fontsize{23}{27}\selectfont\bfseries SQL parser architecture\par}
+
+This guide describes the implementation through \href{run:../PROGRESS.md}{Task 9.5}. For a call-by-call example, follow the \href{run:walkthrough.pdf}{expression walkthrough}.
+
+The project converts SQL text into a typed Go abstract syntax tree (AST). The working path today parses an expression. The lexer recognizes a broader SQL vocabulary, and the AST already defines SELECT statements and clauses. The \href{run:../ROADMAP.md}{roadmap} schedules recursive-descent statement parsing and the public \code{sqlparser.Parse(query string) (ast.Statement, error)} entry point for later phases. The project scope ends at tree construction.
+
+\section{1. Data flow and package boundaries}
+\begin{Example}
+SQL string
+    │ lexer.New(input)
+    ▼
+*lexer.Lexer  ── NextToken() ──► token.Token ──► *parser.Parser
+    │                                             │
+    │ lexical error                  syntax error │ parseExpression(0)
+    └────────────► *diagnostic.Error ◄─────────────┤
+                                                  ▼
+                                            ast.Expression
+\end{Example}
+The arrows show data flow. Control flows in the opposite direction when the parser needs input. It calls the token source only when its lookahead buffer lacks the requested token. It constructs nodes as grammar rules succeed. There is no separate pass that translates a token slice into a tree.
+
+{\small\setlength{\tabcolsep}{4pt}\rowcolors{2}{mist}{white}\begin{tabularx}{\linewidth}{P{30mm}P{34mm}Y}
+\rowcolor{ink} \color{white}\bfseries Package & \color{white}\bfseries Internal imports & \color{white}\bfseries Responsibility \\
+\href{run:../token/token.go}{token} & None & Token kinds, source text, positions, spans and keyword classification \\
+\href{run:../diagnostic/error.go}{diagnostic} & token & Structured lexical and syntax errors, plus display formatting \\
+\href{run:../lexer/lexer.go}{lexer} & token, diagnostic & Decode UTF-8 and produce one token per request \\
+\href{run:../ast/node.go}{ast} & token & Represent syntax and retain its source locations \\
+\href{run:../parser/parser.go}{parser} & token, ast, diagnostic & Read tokens, enforce grammar and construct nodes \\
+sqlparser (planned) & lexer, parser, ast & Connect the stages and validate one complete statement \\
+\end{tabularx}\par}
+The parser declares its own \href{run:../parser/token_source.go}{TokenSource}.
+
+\begin{Example}
+type TokenSource interface {
+    NextToken() (token.Token, error)
+}
+\end{Example}
+Go checks this interface structurally. A \code{*lexer.Lexer} satisfies it through its method set. Tests can supply a sequence of tokens or inject an error at a specific read. Production parser code has no dependency on the lexer package.
+
+\clearpage
+\section{2. Tokens and source coordinates}
+A \href{run:../token/token.go}{token.Token} holds a \code{Type}, a \code{Lexeme} and a \code{Span}. \href{run:../token/type.go}{Type} is an integer type with \code{iota} constants. Its zero value is \code{Illegal}. The distinct \code{EOF} kind marks normal completion. \code{Type.String()} gives diagnostics a readable name. The lexeme preserves spelling, so \code{!=} and \code{<>} share the kind \code{NotEqual} while retaining different text.
+
+\href{run:../token/position.go}{Position and Span} track two coordinate systems.
+
+\begin{itemize}
+\item \code{Offset} counts bytes from zero. The original source range is \code{input[span.Start.Offset:span.End.Offset]}.
+\item \code{Line} and \code{Column} start at one. A column counts a Unicode code point. A tab advances one column. LF increments the line and resets the column to one. In CRLF, only LF advances the line.
+\item Spans include the start and exclude the end. EOF has equal endpoints. \code{Span.IsValid()} checks valid positions and nondecreasing byte offsets.
+\end{itemize}
+A decoded name or string can be shorter than its spelling. Nodes retain the token's original span so a diagnostic can still highlight the quotes.
+
+\section{3. Tokenizer}
+\href{run:../lexer/lexer.go}{lexer.New} stores the input string and initializes the cursor with \code{token.StartPosition()}. Scanning starts on the first call to \code{(*Lexer).NextToken() (token.Token, error)}.
+
+\subsection{Cursor operations}
+\code{currentRune} decodes the rune at the current byte offset with \code{utf8.DecodeRuneInString}. Width zero signals EOF. \code{peekRune} decodes the following rune without moving. \code{advanceRune} moves by the decoded byte width and updates line and column. \code{checkUTF8} detects \code{utf8.RuneError} with width one, so a valid encoded replacement character remains distinguishable from a malformed byte. Inside quotes and comments, \code{checkTextRune} also rejects NUL.
+
+\subsection{Dispatch for one token}
+\begin{enumerate}
+\item \href{run:../lexer/comment.go}{skipTrivia} alternates ASCII whitespace removal with comment handling. \code{skipLineComment} scans from \code{--} to LF or EOF. \code{skipBlockComment} counts nested openers and closers with an integer depth. Trivia advances the cursor without emitting tokens.
+\item \code{NextToken} reads the current rune, handles EOF, checks UTF-8 and selects a scanner using the rules below.
+\item The scanner remembers its starting position and consumes the token. \code{tokenFrom} slices the input using the start and current offsets and records both positions. \code{eofToken} produces an empty lexeme at the current position. Repeated EOF reads are stable.
+\end{enumerate}
+{\small\setlength{\tabcolsep}{4pt}\rowcolors{2}{mist}{white}\begin{tabularx}{\linewidth}{P{32mm}P{27mm}Y}
+\rowcolor{ink} \color{white}\bfseries Starting input & \color{white}\bfseries Scanner & \color{white}\bfseries Decision \\
+Unicode letter or underscore & \href{run:../lexer/identifier.go}{scanIdentifier} & Accept further letters, underscores, Unicode digits and combining marks. \href{run:../token/keyword.go}{LookupKeyword} checks the complete ASCII spelling in uppercase. Non-ASCII names remain identifiers. \\
+Single or double quote & \href{run:../lexer/literal.go}{scanQuoted} & Single quotes delimit strings. Double quotes delimit identifiers. A doubled delimiter belongs to the contents. The lexer retains both delimiters and escape spelling. \\
+ASCII digit or dot followed by a digit & \href{run:../lexer/literal.go}{scanNumber} & Consume digits, an optional decimal point and an optional exponent. An exponent accepts a sign and requires digits. A leading arithmetic sign is a separate token. \\
+Operators and delimiters & \href{run:../lexer/operator.go}{scanSymbol} & Recognize punctuation and arithmetic symbols. Look ahead for two-character comparison operators. A dot outside a number can separate name components. \\
+\end{tabularx}\par}
+\clearpage
+\section{4. Parser state and grammar}
+\href{run:../parser/parser.go}{parser.New} stores the source. The initial buffer is empty. The fixed array \code{lookahead [2]token.Token} and integer \code{buffered} describe up to two unread tokens. A lexer cursor can be ahead of the parser because looking at a token reads it from the source before consuming it.
+
+{\small\setlength{\tabcolsep}{4pt}\rowcolors{2}{mist}{white}\begin{tabularx}{\linewidth}{P{42mm}Y}
+\rowcolor{ink} \color{white}\bfseries Operation & \color{white}\bfseries Effect on the unread stream \\
+\code{peek(0)}, \code{peek(1)} & Fill the requested slot lazily. Return an earlier EOF if encountered. Keep the token buffered. \\
+\code{advance()} & Return the first token, shift a second token forward if present, and clear the vacated slot. Keep EOF buffered. \\
+\code{check(kind)} & Compare the first token's type without consuming it. \\
+\code{match(kind)} & Use \code{check} and consume only on success. A mismatch returns false. \\
+\code{expect(kind)} & Consume a required token or report a syntax error at the unread token. \\
+\end{tabularx}\par}
+\subsection{Pratt expression parsing}
+\href{run:../parser/expression.go}{parseExpression(minPower)} builds a left operand with \code{parsePrefix}, then repeatedly inspects the next token. It returns the current tree when the token has no infix rule, its left power is below \code{minPower}, or the operator lacks an implemented infix handler. The stopping token stays unread. An expression caller can therefore handle a following comma or closing parenthesis. Successful expression parsing alone does not establish that all input was consumed.
+
+{\small\setlength{\tabcolsep}{4pt}\rowcolors{2}{mist}{white}\begin{tabularx}{\linewidth}{P{66mm}P{18mm}Y}
+\rowcolor{ink} \color{white}\bfseries Operator & \color{white}\bfseries Power & \color{white}\bfseries Current handler \\
+OR & 10 & Binding table only \\
+AND & 20 & Binding table only \\
+Prefix NOT & 30 & Unary expression \\
+Comparisons, IS, LIKE, IN, BETWEEN & 40 & Binding table only \\
+Infix + and - & 50 & Addition and subtraction \\
+Infix * and / & 60 & Multiplication and division \\
+Prefix + and - & 70 & Unary signs \\
+\end{tabularx}\par}
+\href{run:../parser/binding_power.go}{Binding powers} govern how much input each recursive call may consume. For an arithmetic infix operator of power \code{L}, the parser consumes it and parses the right operand at \code{L + 1}. In \code{8 - 3 - 2} the first right operand has a minimum of 51. The second minus has power 50, so control returns to the outer loop. It builds \code{(8 - 3) - 2}. A multiplication at 60 would have stayed inside that call.
+
+\code{parsePrefix} chooses one of three paths.
+
+\begin{itemize}
+\item \textbf{Unary operator.} Consume the operator, map it to an \code{ast.UnaryOperator}, and parse its operand at the prefix power. Each nested prefix consumes a token before recurring. The same minus token denotes subtraction when it appears after a left operand.
+\item \textbf{Name.} \href{run:../parser/identifier.go}{parseColumnReference} reads one \code{parseIdentifier} result followed by zero or more dot-and-name pairs. Each dot commits the parser to another name. Quoted components preserve case, lose one pair of delimiters and decode doubled double quotes.
+\item \textbf{Literal.} \code{parseLiteral} uses the peeked token to build a numeric, string, Boolean or NULL node and advances once. It preserves numeric text, decodes doubled single quotes in strings and uses the keyword kind for Booleans. An unsupported start produces a syntax diagnostic.
+\end{itemize}
+\clearpage
+\section{5. AST representation}
+\href{run:../ast/node.go}{BaseNode} embeds a source span in each concrete node through its \code{SourceSpan} field. Its value-receiver \code{Span()} method is promoted by embedding. The \code{Node} interface requires that method. \code{Expression}, \code{Statement} and \code{TableExpression} each add a private marker method implemented on the corresponding concrete pointer types. This lets Go check the category of a child when a parent is constructed.
+
+{\small\setlength{\tabcolsep}{4pt}\rowcolors{2}{mist}{white}\begin{tabularx}{\linewidth}{P{36mm}Y}
+\rowcolor{ink} \color{white}\bfseries Node & \color{white}\bfseries Data and span construction \\
+NumberLiteral, StringLiteral, BooleanLiteral, NullLiteral & One original token span. Numbers store \code{Text}, strings and Booleans store \code{Value}, and NULL is represented by the node type. \\
+\href{run:../ast/column_reference.go}{ColumnReference} & \code{Parts []Identifier} stores ordered name values, each with its own span, \code{Name} and \code{Quoted}. The reference covers the first start through the last end. \\
+\href{run:../ast/unary_expression.go}{UnaryExpression} & \code{Operator} and \code{Operand}. The span begins at the prefix token and ends at the operand's end. \\
+\href{run:../ast/binary_expression.go}{BinaryExpression} & \code{Left}, \code{Operator} and \code{Right}. The span extends from the left child's start through the right child's end. \\
+\end{tabularx}\par}
+\href{run:../ast/operator.go}{Operator types} distinguish grammatical roles such as \code{UnaryMinus} and \code{BinarySubtract}. The AST records the expression's structure. For example, the result of parsing \code{2 * 3} retains both literals and a multiplication node.
+
+\subsection{Types available for later grammar rules}
+\begin{itemize}
+\item \href{run:../ast/select_statement.go}{SelectStatement} contains \code{Distinct}, a list of select items, table expressions, filtering, grouping, ordering and optional row limits. A select item pairs an expression with an optional \code{*Identifier} alias.
+\item Named tables, derived tables and \href{run:../ast/join.go}{joins} implement \code{TableExpression}. A join stores its kind, left and right sources, an \code{On} expression and a \code{Using} identifier slice.
+\item Function calls and wildcards have dedicated types. Predicates store grammar-specific children, such as lower and upper bounds for BETWEEN. \href{run:../ast/in_predicate.go}{InPredicate} can hold a value list or a query. Derived tables, scalar subqueries and EXISTS also refer to SELECT nodes.
+\end{itemize}
+These types define what the tree can represent. The expression handlers in section 4 describe what the current parser can construct from text.
+
+\section{6. Failure behavior and resource use}
+A \href{run:../diagnostic/error.go}{diagnostic.Error} carries a category, message and span. Lexical errors originate in the scanner. The parser passes source errors up the call stack. \code{syntaxError} records the unexpected token and clones the expected kinds with \code{slices.Clone}. \code{Error()} renders the start line and column when valid, followed by available message and token details. Parsing stops at the first error. A failed expression returns a nil interface.
+
+For the current grammar, scanning and parsing take linear time in the consumed input size. The lexer retains the input string, and token lexemes can share its backing storage. The lookahead buffer has constant capacity. The AST grows with the number of nodes and name components. Recursive prefix chains also use stack space proportional to their nesting depth.
+
+\end{document}

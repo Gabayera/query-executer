@@ -1,0 +1,179 @@
+% !TeX program = xelatex
+% Build twice with xelatex -halt-on-error walkthrough.tex for PDF bookmarks.
+% Requires TeX Live with xeCJK, Lato, DejaVu Sans Mono and Noto Sans CJK SC.
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=20mm,top=21mm,bottom=21mm,headheight=15pt]{geometry}
+\usepackage{fontspec,xeCJK}
+\setmainfont{Lato}
+\setmonofont{DejaVu Sans Mono}[Scale=0.87]
+\setCJKmainfont{Noto Sans CJK SC}
+\setCJKmonofont{Noto Sans CJK SC}
+\xeCJKsetup{CJKecglue={}}
+\usepackage[table]{xcolor}
+\usepackage{tabularx,fancyhdr,enumitem,fvextra,titlesec,ragged2e}
+\definecolor{ink}{HTML}{152E42}
+\definecolor{sea}{HTML}{006D69}
+\definecolor{mist}{HTML}{EDF5F6}
+\usepackage[colorlinks=true,urlcolor=sea,filecolor=sea,linkcolor=sea,pdftitle={From SQL text to an expression tree}]{hyperref}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\bfseries\color{sea}QUERY EXECUTER\quad /\quad GO}
+\fancyhead[R]{\small Walkthrough}
+\fancyfoot[L]{\small\color{sea}Phase 9\quad /\quad Task 9.5}
+\fancyfoot[R]{\small\bfseries\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\titleformat{\section}{\Large\bfseries\color{ink}}{}{0pt}{}
+\titleformat{\subsection}{\large\bfseries\color{sea}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{7pt}{3pt}
+\setcounter{secnumdepth}{0}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlist{leftmargin=1.65em,topsep=2pt,itemsep=3pt,parsep=0pt}
+\renewcommand{\arraystretch}{1.23}
+\newcommand{\code}[1]{{\leavevmode\ttfamily\color{sea}#1}}
+\newcolumntype{P}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\DefineVerbatimEnvironment{Example}{Verbatim}{fontsize=\small,breaklines=true,breakanywhere=false,frame=leftline,rulecolor=\color{sea},framesep=6pt,xleftmargin=8pt}
+\begin{document}
+\color{ink}\raggedbottom\raggedright\sloppy
+{\fontsize{23}{27}\selectfont\bfseries From SQL text to an expression tree\par}
+
+Follow this expression through the tokenizer, parser and AST constructors implemented through Task 9.5. The \href{run:architecture.pdf}{architecture guide} describes the surrounding packages.
+
+\begin{Example}
+-t."名" + 2 * 3
+\end{Example}
+The expression contains a qualified column, a unary minus and two binary operators. The quoted name also shows why the scanner tracks both bytes and character columns. We will see why the result groups as \code{(-t."名") + (2 * 3)}.
+
+\section{1. Initialize the tokenizer}
+The input is a Go string. This snippet shows how a test in package \code{parser} starts the trace. The expression method is private to that package.
+
+\begin{Example}
+input := `-t."名" + 2 * 3`
+source := lexer.New(input)
+p := New(source)
+expr, err := p.parseExpression(0)
+\end{Example}
+\href{run:../lexer/lexer.go}{lexer.New} stores the string and calls \code{token.StartPosition()}. The cursor starts at byte 0, line 1, column 1. \href{run:../parser/parser.go}{New} stores the source and leaves the parser buffer empty. The first call to \code{NextToken} happens inside the parser's first \code{peek(0)}. The table below collects the calls in order so you can inspect the tokenizer separately. Running a separate token loop on the same source before parsing would leave it at EOF.
+
+\section{2. Generate tokens on demand}
+Each \code{NextToken()} begins with \href{run:../lexer/comment.go}{skipTrivia}, which calls \code{skipWhitespace} and checks for comment openers. Then \code{currentRune} reads the rune and its byte width. Width zero leads to \code{eofToken}. Otherwise \code{checkUTF8} checks the encoding and the lexer chooses a scanner. Each scanner uses \code{advanceRune} to move and \code{tokenFrom} to capture the original spelling and span.
+
+All positions are on line 1. Both ranges below exclude the end. The right-hand column records the function that finishes each request.
+
+{\small\setlength{\tabcolsep}{4pt}\rowcolors{2}{mist}{white}\begin{tabularx}{\linewidth}{P{13mm}P{32mm}P{20mm}P{24mm}P{26mm}Y}
+\rowcolor{ink} \color{white}\bfseries Call & \color{white}\bfseries Kind & \color{white}\bfseries Lexeme & \color{white}\bfseries Byte range & \color{white}\bfseries Column range & \color{white}\bfseries Scanner \\
+1 & Minus & \code{-} & [0, 1) & [1, 2) & scanSymbol \\
+2 & Identifier & \code{t} & [1, 2) & [2, 3) & scanIdentifier \\
+3 & Dot & \code{.} & [2, 3) & [3, 4) & scanSymbol \\
+4 & QuotedIdentifier & \code{"名"} & [3, 8) & [4, 7) & scanQuoted \\
+5 & Plus & \code{+} & [9, 10) & [8, 9) & scanSymbol \\
+6 & Number & \code{2} & [11, 12) & [10, 11) & scanNumber \\
+7 & Star & \code{*} & [13, 14) & [12, 13) & scanSymbol \\
+8 & Number & \code{3} & [15, 16) & [14, 15) & scanNumber \\
+9 & EOF & empty & [16, 16) & [15, 15) & eofToken \\
+\end{tabularx}\par}
+\clearpage
+\subsection{What happens inside each scan?}
+\begin{enumerate}
+\item \textbf{Minus.} \code{skipTrivia} sees a dash and uses \code{peekRune} to look for a second dash. It sees \code{t}, so \href{run:../lexer/operator.go}{scanSymbol} consumes one dash. The parser will decide its grammatical role.
+\item \textbf{Name.} \code{isIdentifierStart('t')} succeeds. \href{run:../lexer/identifier.go}{scanIdentifier} consumes the letter. \code{isIdentifierContinue('.')} fails, leaving the dot for the next call. \code{token.LookupKeyword("t")} finds no keyword and returns \code{token.Identifier}.
+\item \textbf{Dot.} \code{NextToken} peeks past the dot. The next rune is a double quote, so the dot goes to \code{scanSymbol}. A digit here would instead start a decimal such as \code{.5}.
+\item \textbf{Quoted name.} \href{run:../lexer/literal.go}{scanQuoted} consumes the opening quote, checks the text with \code{checkTextRune} and advances over \code{名}. The next quote closes the name because another quote does not follow. The two delimiters occupy one byte each and \code{名} occupies three. The cursor moves five bytes and three columns. The lexeme still contains both quotes.
+\item \textbf{Plus.} \code{skipWhitespace} moves past the space at byte 8. \code{scanSymbol} emits \code{Plus} starting at byte 9.
+\item \textbf{First number.} After the next space, \code{isASCIIDigit} selects \code{scanNumber}. Its \code{skipDigits} loop consumes \code{2}. The following space ends the number because there is no decimal point or exponent.
+\item \textbf{Star.} The lexer skips the space and \code{scanSymbol} emits \code{Star}.
+\item \textbf{Second number.} The lexer skips the last space. \code{scanNumber} consumes \code{3} and reaches byte 16.
+\item \textbf{End.} \code{currentRune} returns width zero. The EOF token has an empty lexeme and starts and ends at byte 16.
+\end{enumerate}
+\section{3. Parse the tokens and construct nodes}
+Keep the \href{run:../parser/expression.go}{Pratt loop} and \href{run:../parser/binding_power.go}{binding powers} open while following the calls. Each invocation owns its own \code{left} variable. All invocations share one parser and one unread-token buffer.
+
+\subsection{Step A — Enter the outer expression}
+\code{parseExpression(0)} calls \code{parsePrefix()}, which calls \code{peek(0)}. The buffer is empty, so the parser requests token 1. \code{prefixBindingPower(Minus)} returns \code{(70, true)}. \code{advance()} retrieves the buffered minus through \code{peek(0)} and removes it. The parser maps it to \code{ast.UnaryMinus} and calls \code{parseExpression(70)} for the operand. The unary node must wait for its child.
+
+\clearpage
+\subsection{Step B — Build the column reference}
+\begin{enumerate}
+\item The inner \code{parsePrefix} peeks at token 2, \code{t}. It has no prefix power. The identifier branch calls \href{run:../parser/identifier.go}{parseColumnReference}.
+\item \code{parseIdentifier} peeks again. This reads the buffered \code{t} without calling the lexer. It stores \code{Name = "t"}, keeps \code{Quoted = false}, copies the token span and consumes the token with \code{advance}.
+\item \code{match(token.Dot)} calls \code{check}, which peeks at token 3. The match succeeds and consumes the dot. Another identifier is now required.
+\item \code{parseIdentifier} reads token 4. It removes the outer quotes and uses \code{strings.ReplaceAll} to decode any doubled quotes. It records \code{Name = "名"}, \code{Quoted = true} and the original span [3, 8).
+\item The next \code{match(token.Dot)} reads token 5, \code{+}. The mismatch leaves the plus buffered. The parser builds a \code{*ast.ColumnReference} with two ordered parts and span [1, 8).
+\end{enumerate}
+At this point the lexer cursor is at byte 10, just after the plus. The parser's next unread token starts at byte 9. This is how lookahead lets one rule inspect a boundary and another rule consume it.
+
+\subsection{Step C — Finish unary minus}
+The loop in \code{parseExpression(70)} inspects the buffered plus. \code{infixBindingPower(Plus)} returns left power 50 and right power 51. Since 50 is below 70, the call returns the column reference with the plus still unread. The outer \code{parsePrefix} now constructs \code{UnaryExpression\{Operator: UnaryMinus, Operand: column\}} spanning [0, 8).
+
+\subsection{Step D — Parse the right side of addition}
+The outer loop sees the same plus with a minimum power of 0. It consumes the plus, selects \code{ast.BinaryAdd} and calls \code{parseExpression(51)}.
+
+\begin{itemize}
+\item Token 6 is a number. \code{parsePrefix} delegates to \code{parseLiteral}, which creates a \code{*ast.NumberLiteral} with \code{Text = "2"} and span [11, 12), then consumes the token. This becomes the local left operand.
+\item Token 7 is a star with powers 60 and 61. Since 60 meets the minimum of 51, this call consumes the star and calls \code{parseExpression(61)}.
+\item Token 8 becomes a number node with \code{Text = "3"} and span [15, 16). The loop peeks at token 9. EOF has no infix power, so the call returns the number and leaves EOF buffered.
+\end{itemize}
+\subsection{Step E — Finish the tree}
+The call at 51 now has both operands. It constructs a multiplication node covering [11, 16). Its next peek finds the buffered EOF, so it returns the product. The call at 0 uses that product as the right child of addition. It also sees EOF and returns the root. The parser requested EOF only once.
+
+{\small\setlength{\tabcolsep}{4pt}\rowcolors{2}{mist}{white}\begin{tabularx}{\linewidth}{P{39mm}P{32mm}Y P{24mm}}
+\rowcolor{ink} \color{white}\bfseries Call & \color{white}\bfseries First operand & \color{white}\bfseries Reason for returning & \color{white}\bfseries Result \\
+\code{parseExpression(70)} & Column & Plus has power 50 & Column \\
+\code{parseExpression(61)} & 3 & EOF & Number 3 \\
+\code{parseExpression(51)} & 2 & EOF after multiplication & Product \\
+\code{parseExpression(0)} & Negated column & EOF after addition & Sum \\
+\end{tabularx}\par}
+\clearpage
+\section{4. Inspect the resulting AST}
+The tree below shows the Go node types, fields and half-open byte ranges. The parser has already built these nodes by the time the outer call returns.
+
+\begin{Example}
+BinaryExpression  BinaryAdd                              [0, 16)
+├── Left      UnaryExpression  UnaryMinus                 [0, 8)
+│   └── Operand   ColumnReference                          [1, 8)
+│       ├── Parts[0]   Identifier  Name="t"  Quoted=false  [1, 2)
+│       └── Parts[1]   Identifier  Name="名" Quoted=true   [3, 8)
+└── Right     BinaryExpression  BinaryMultiply            [11, 16)
+    ├── Left      NumberLiteral  Text="2"                 [11, 12)
+    └── Right     NumberLiteral  Text="3"                 [15, 16)
+\end{Example}
+The root's \code{Span()} comes from its embedded \code{BaseNode}. Its start comes from the unary node and its end from the product. Slicing the input by the product's span yields \code{2 * 3}, including the spaces that the tokenizer skipped. The name parts are values in a slice. The expression children are interfaces holding pointers to concrete nodes.
+
+\section{5. Follow a failure}
+Remove the final space and digit to get \code{-t."名" + 2 *}. The star still starts a recursive call at 61. This time \code{parsePrefix} sees EOF where an operand must begin. \code{parseLiteral} takes its default branch and calls \code{syntaxError}. The error propagates through the calls at 61, 51 and 0. The caller receives a nil expression and this diagnostic.
+
+\begin{Example}
+syntax error at line 1, column 13 (unexpected end of input, expected number or string literal or TRUE or FALSE or NULL or identifier or quoted identifier)
+\end{Example}
+EOF is valid after a completed operand and invalid where a new one is required. Its byte offset here is 14. The column is 13 because the input has 12 code points, including the three-byte character \code{名}.
+
+\section{6. Reproduce the trace}
+To inspect the exact example, use this optional test in a temporary \code{parser/trace\_test.go} file. Run \code{go test ./parser -run '\textasciicircum{}TestTrace\$' -v}. In a debugger, step into \code{peek} and watch \code{p.buffered} and \code{p.lookahead[0]}. Inspect \code{minPower} in each \code{parseExpression} stack frame.
+
+\begin{Example}
+package parser
+
+import (
+    "testing"
+
+    "example.com/query-executer/lexer"
+)
+
+func TestTrace(t *testing.T) {
+    p := New(lexer.New(`-t."名" + 2 * 3`))
+    expr, err := p.parseExpression(0)
+    if err != nil {
+        t.Fatal(err)
+    }
+    t.Logf("root %T, span %+v", expr, expr.Span())
+}
+\end{Example}
+The existing tests cover the same rules. Run them from the project root.
+
+\begin{Example}
+go test ./lexer
+go test ./parser -run '^TestParseExpression(ColumnReference|Prefix|Precedence|ReportsMissingOperand)' -v
+go test ./ast -run '^TestColumnReference$' -v
+\end{Example}
+\end{document}

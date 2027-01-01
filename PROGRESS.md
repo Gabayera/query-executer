@@ -14,7 +14,9 @@
   listed below.
 - Phase 8 — Parser foundation complete.
 - Phase 9 — Pratt expression parser.
-- Next task awaiting authorization — Task 9.3, Prefix and infix rules.
+- Task 9.3 — Prefix and infix rules complete.
+- Task 9.4 — Remaining literal categories complete.
+- Task 9.5 — Identifiers and column references complete.
 
 ## Completed
 
@@ -101,11 +103,23 @@
 - [x] 8.9 Syntax errors.
 - [x] 9.1 Binding powers.
 - [x] 9.2 Expression precedence.
+- [x] 9.3 Prefix and infix rules.
+- [x] 9.4 Remaining literal categories.
+- [x] 9.5 Identifiers and column references.
 
 See [Roadmap](ROADMAP.md) for subsequent phases.
 
 ## Verification
 
+- Task 9.5 — Focused column reference and prefix error tests,
+  `go test -count=1 ./...`, `go vet ./...`, and `go build ./...` passed.
+  The formatting check reported only existing AST follow-ups.
+- Task 9.4 — Focused literal and prefix error tests, `go test -count=1 ./...`,
+  `go vet ./...`, and `go build ./...` passed. The formatting check reported
+  only existing AST follow-ups.
+- Task 9.3 — Focused prefix tests, `go test -count=1 ./...`, `go vet ./...`,
+  and `go build ./...` passed. The formatting check reported only existing
+  AST follow-ups.
 - Task 9.2 — The focused precedence and binding-power tests, `go test ./...`,
   and `go vet ./...` passed. The formatting check reported only existing AST
   follow-ups.
